@@ -152,3 +152,23 @@ describe('Issue #2: regression tests for the duration limit', () => {
     expect(JSON.stringify(CONTRACT_BOOKINGS)).toBe(before);
   });
 });
+
+describe('Review follow-up for Issues #1 and #2', () => {
+  const run = (startTime: string, duration: string) =>
+    checkRoom({ startTime, duration, blocked: false, bookings: CONTRACT_BOOKINGS, now: SIMULATED_NOW });
+
+  it('repeats a different entered value (150), so the message is not hardcoded', () => {
+    expect(run('11:30', '150').message).toContain('You asked for 150 minutes.');
+  });
+
+  it('falls back to the short message for numbers too big to show exactly', () => {
+    const decision = run('11:30', '9999999999999999999999');
+    expect(decision.reasonCode).toBe('DURATION_TOO_LONG');
+    expect(decision.message).toBe('The duration must be 120 minutes or less.');
+  });
+
+  it('does not show the duration text for other reason codes', () => {
+    expect(run('08:00', '121').message).not.toContain('You asked for');
+  });
+});
+
