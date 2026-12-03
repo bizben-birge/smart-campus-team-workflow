@@ -1,7 +1,7 @@
 import { computeAvailability, findConflict } from './availability';
 import { kindFor, messageFor } from './messages';
 import type { CheckRequest, Decision } from './types';
-import { validateRequest } from './validation';
+import { parseDuration, validateRequest } from './validation';
 
 export function checkRoom(request: CheckRequest): Decision {
   const validation = validateRequest(request.startTime, request.duration, request.now);
@@ -10,7 +10,7 @@ export function checkRoom(request: CheckRequest): Decision {
       available: false,
       kind: kindFor(validation.reasonCode),
       reasonCode: validation.reasonCode,
-      message: messageFor(validation.reasonCode, request.now),
+      message: messageFor(validation.reasonCode, request.now, undefined, undefined, parseDuration(request.duration)),
     };
   }
 
