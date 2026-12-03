@@ -115,3 +115,60 @@ describe('A6 fix F3: long durations', () => {
     expect(checkRoom({ startTime: '11:30', duration: '1e2', blocked: false, bookings: CONTRACT_BOOKINGS, now: SIMULATED_NOW }).reasonCode).toBe('INVALID_DURATION');
   });
 });
+
+describe('Issue #2: regression tests for the duration limit', () => {
+  const run = (startTime: string, duration: string, blocked = false) =>
+    checkRoom({ startTime, duration, blocked, bookings: CONTRACT_BOOKINGS, now: SIMULATED_NOW });
+
+  it('0 minutes is still INVALID_DURATION', () => {
+    expect(run('11:30', '0').reasonCode).toBe('INVALID_DURATION');
+  });
+
+  it('120 minutes is still AVAILABLE (upper boundary)', () => {
+    const decision = run('11:30', '120');
+    expect(decision.reasonCode).toBe('AVAILABLE');
+    expect(decision.message).toBe('Available: the room is free from 11:30-13:30.');
+  });
+
+  it('121 minutes gives DURATION_TOO_LONG with the improved message', () => {
+    const decision = run('11:30', '121');
+    expect(decision.available).toBe(false);
+    expect(decision.reasonCode).toBe('DURATION_TOO_LONG');
+    expect(decision.message).toBe('You asked for 121 minutes. The longest booking is 120 minutes (2 hours), so please choose a shorter duration.');
+  });
+
+  it('overlap, blocked room and adjacent interval decisions are unchanged', () => {
+    expect(run('10:30', '60').reasonCode).toBe('OVERLAP');
+    expect(run('11:30', '60', true).reasonCode).toBe('ROOM_BLOCKED');
+    expect(run('11:00', '60').reasonCode).toBe('AVAILABLE');
+    expect(run('09:30', '30').reasonCode).toBe('AVAILABLE');
+  });
+
+  it('existing bookings stay unchanged after all checks', () => {
+    const before = JSON.stringify(CONTRACT_BOOKINGS);
+    run('11:30', '121');
+    run('10:30', '60');
+    run('11:30', '120');
+    expect(JSON.stringify(CONTRACT_BOOKINGS)).toBe(before);
+  });
+});
+
+describe('Review follow-up for Issues #1 and #2', () => {
+  const run = (startTime: string, duration: string) =>
+    checkRoom({ startTime, duration, blocked: false, bookings: CONTRACT_BOOKINGS, now: SIMULATED_NOW });
+
+  it('repeats a different entered value (150), so the message is not hardcoded', () => {
+    expect(run('11:30', '150').message).toContain('You asked for 150 minutes.');
+  });
+
+  it('falls back to the short message for numbers too big to show exactly', () => {
+    const decision = run('11:30', '9999999999999999999999');
+    expect(decision.reasonCode).toBe('DURATION_TOO_LONG');
+    expect(decision.message).toBe('The duration must be 120 minutes or less.');
+  });
+
+  it('does not show the duration text for other reason codes', () => {
+    expect(run('08:00', '121').message).not.toContain('You asked for');
+  });
+});
+

@@ -65,4 +65,11 @@ describe('UI runs the shared cases', () => {
     check('11:30', '60', true);
     expect(container.querySelector('.absolute.border-dashed')).toBeNull();
   });
+
+  it('shows the improved message for 121 minutes (Issue #1, #2)', () => {
+    render(<App />);
+    const decision = check('11:30', '121', false);
+    expect(within(decision).getByTestId('reason-code').textContent).toBe('DURATION_TOO_LONG');
+    expect(decision.textContent).toContain('You asked for 121 minutes. The longest booking is 120 minutes (2 hours)');
+  });
 });
